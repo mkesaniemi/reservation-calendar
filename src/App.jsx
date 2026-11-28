@@ -579,6 +579,7 @@ function App() {
               <p>No reservation history.</p>
             )}
 
+
             {selectedIsBookable && (
               <>
                 <h3>Change reservation</h3>
@@ -607,7 +608,12 @@ function App() {
                         Cancel my reservation
                       </button>
                     ) : (
-                      <p>This date is already reserved by someone else.</p>
+                      <button
+                        disabled={loading}
+                        onClick={() => changeReservation(false)}
+                      >
+                        Replace with my reservation
+                      </button>
                     )}
                   </div>
                 )}
