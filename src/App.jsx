@@ -390,7 +390,7 @@ function App() {
         <strong>Varauksen käyttöohje</strong>
         <p>Valitse päivä kalenterista. Varaukset näkyvät nimellä, ja kirjautumalla voit muuttaa varauksen omaksi tai peruuttaa oman varauksesi.</p>
         <p>Menneiden päivien varauksia ei voi muuttaa. Kalenteri näyttää edellisen, kuluvan ja seuraavan kuukauden.</p>
-        <p>Varattavat vuorot ovat lauantaista 5.12.2026 alkaen, aiemmilla päivillä voi testailla toimintaa.</p>
+        <strong>Varattavat vuorot ovat lauantaista 5.12.2026 alkaen, aiemmilla päivillä voi testailla toimintaa.</strong>
       </aside>
 
       {!session && (
