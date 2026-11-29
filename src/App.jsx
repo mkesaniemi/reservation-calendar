@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
 import './App.css';
@@ -20,7 +19,17 @@ const monthEnd = (offset) =>
   new Date(monthStart(offset + 1).getTime() - 86400000);
 
 const monthLabel = (d) =>
-  d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  d.toLocaleDateString('fi-FI', { month: 'long', year: 'numeric' });
+
+const displayDate = (dateString) => {
+  const [year, month, day] = dateString.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('fi-FI', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+};
 
 function App() {
   const [session, setSession] = useState(null);
@@ -95,9 +104,11 @@ function App() {
 
   async function manageUser(userId, action, role = null) {
     const descriptions = {
-      suspend: 'Suspend this user?',
-      restore: 'Restore this user?',
-      set_role: `Change this user's role to ${role}?`,
+      suspend: 'Keskeytetäänkö tämä käyttäjä?',
+      restore: 'Palautetaanko tämä käyttäjä?',
+      set_role: role === 'admin'
+        ? 'Muutetaanko käyttäjän rooli ylläpitäjäksi?'
+        : 'Muutetaanko käyttäjän rooli tavalliseksi käyttäjäksi?',
     };
 
     if (!window.confirm(descriptions[action])) return;
@@ -118,7 +129,7 @@ function App() {
     } else if (data?.error) {
       setError(data.error);
     } else {
-      setMessage('User updated successfully.');
+      setMessage('Käyttäjätiedot päivitettiin.');
       await loadUsers();
     }
 
@@ -178,12 +189,12 @@ function App() {
   function currentBooker(date) {
     const history = historyFor(date);
     if (!history.length) return null;
-    return history[0].people?.name ?? 'Empty';
+    return history[0].people?.name ?? 'Vapaa';
   }
 
   async function changeReservation(cancel = false) {
     if (!session) {
-      setError('Please sign in to change a reservation.');
+      setError('Kirjaudu sisään muuttaaksesi varausta.');
       return;
     }
 
@@ -199,9 +210,7 @@ function App() {
     if (error) {
       setError(error.message);
     } else {
-      setMessage(
-        cancel ? 'Reservation cancelled.' : 'Reservation saved.'
-      );
+      setMessage(cancel ? 'Varaus peruutettiin.' : 'Varaus tallennettiin.');
       await loadCalendarData();
     }
 
@@ -223,7 +232,7 @@ function App() {
     });
 
     if (error) setError(error.message);
-    else setMessage('If your account exists, a login link has been sent.');
+    else setMessage('Jos tilisi on olemassa, kirjautumislinkki on lähetetty.');
 
     setLoading(false);
   }
@@ -253,7 +262,7 @@ function App() {
     } else if (data?.error) {
       setError(data.error);
     } else {
-      setMessage(`Invitation sent to ${data.invitedEmail}.`);
+      setMessage(`Kutsu lähetettiin osoitteeseen ${data.invitedEmail}.`);
       setInviteEmail('');
       setInvitePersonId('');
     }
@@ -280,7 +289,7 @@ function App() {
     if (error) setError(error.message);
     else {
       setNewName('');
-      setMessage(`${name} added.`);
+      setMessage(`${name} lisättiin.`);
       await loadCalendarData();
     }
     setLoading(false);
@@ -307,7 +316,7 @@ function App() {
       days.push(new Date(first.getFullYear(), first.getMonth(), day));
     }
 
-    const headers = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const headers = ['Ma', 'Ti', 'Ke', 'To', 'Pe', 'La', 'Su'];
 
     return (
       <section className="month" key={offset}>
@@ -324,23 +333,23 @@ function App() {
             const isToday = key === dateKey(today());
             const isPast = date < today();
             const canBook = !isPast && offset >= 0;
-            const label = booker ?? 'Empty';
+            const label = booker ?? 'Vapaa';
 
             return (
               <button
                 key={key}
                 className={[
                   'day',
-                  booker && booker !== 'Empty' ? 'reserved' : '',
+                  booker && booker !== 'Vapaa' ? 'reserved' : '',
                   isToday ? 'today' : '',
                   isPast ? 'past' : '',
                 ].join(' ')}
                 onClick={() => setSelectedDate(key)}
-                title={`${key}: ${label}`}
+                title={`${displayDate(key)}: ${label}`}
               >
                 <span className="day-number">{date.getDate()}</span>
                 <span className="day-name">
-                  {booker ?? (canBook ? 'Empty' : '')}
+                  {booker ?? (canBook ? 'Vapaa' : '')}
                 </span>
               </button>
             );
@@ -362,41 +371,48 @@ function App() {
     <main className="app">
       <header className="topbar">
         <div>
-          <h1>Reservation Calendar</h1>
-          <p>Shared daily reservations</p>
+          <h1>Varauskalenteri</h1>
+          <p>Jaetut päivittäiset varaukset (alkaen 5.12.2026)</p>
         </div>
         {session ? (
           <div className="account">
             <span>{session.user.email}</span>
             <button className="secondary-button" onClick={signOut}>
-              Sign out
+              Kirjaudu ulos
             </button>
           </div>
         ) : (
-          <span className="visitor-label">Public calendar</span>
+          <span className="visitor-label">Julkinen kalenteri</span>
         )}
       </header>
+
+      <aside className="calendar-info">
+        <strong>Varauksen käyttöohje</strong>
+        <p>Valitse päivä kalenterista. Varaukset näkyvät nimellä, ja kirjautumalla voit muuttaa varauksen omaksi tai peruuttaa oman varauksesi.</p>
+        <p>Menneiden päivien varauksia ei voi muuttaa. Kalenteri näyttää edellisen, kuluvan ja seuraavan kuukauden.</p>
+        <p>Varattavat vuorot ovat lauantaista 5.12.2026 alkaen, aiemmilla päivillä voi testailla toimintaa.</p>
+      </aside>
 
       {!session && (
         <section className="login-strip">
           <form onSubmit={sendLoginLink}>
-            <label htmlFor="email">Sign in to change reservations:</label>
+            <label htmlFor="email">Kirjaudu muuttaaksesi varauksia:</label>
             <input
               id="email"
               type="email"
-              placeholder="Your email address"
+              placeholder="Sähköpostiosoitteesi"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
             />
-            <button disabled={loading}>Send login link</button>
+            <button disabled={loading}>Lähetä kirjautumislinkki</button>
           </form>
         </section>
       )}
 
       {session && profile?.role === 'admin' && (
         <section className="admin-section">
-          <h2>Administrator: manage names</h2>
+          <h2>Ylläpitäjä: hallinnoi nimiä</h2>
 
           {/* Add a new reservation name */}
           <form className="add-person-form" onSubmit={addPerson}>
@@ -404,24 +420,24 @@ function App() {
               type="text"
               value={newName}
               onChange={e => setNewName(e.target.value)}
-              placeholder="New reservation name"
+              placeholder="Uusi varausnimi"
               required
             />
 
             <button disabled={loading}>
-              Add name
+              Lisää nimi
             </button>
           </form>
 
           {/* Invite a user */}
-          <h3>Invite a user</h3>
+          <h3>Kutsu käyttäjä</h3>
 
           <form className="add-person-form" onSubmit={inviteUser}>
             <input
               type="email"
               value={inviteEmail}
               onChange={e => setInviteEmail(e.target.value)}
-              placeholder="Email address"
+              placeholder="Sähköpostiosoite"
               required
             />
 
@@ -430,7 +446,7 @@ function App() {
               onChange={e => setInvitePersonId(e.target.value)}
               required
             >
-              <option value="">Select reservation name...</option>
+              <option value="">Valitse varausnimi...</option>
               {people.filter(person => person.active).map(person => (
                 <option key={person.id} value={person.id}>
                   {person.name}
@@ -439,7 +455,7 @@ function App() {
             </select>
 
             <button disabled={loading}>
-              Invite user
+              Kutsu käyttäjä
             </button>
           </form>
 
@@ -448,7 +464,7 @@ function App() {
               <div className="admin-person" key={person.id}>
                 <span className={!person.active ? 'inactive-name' : ''}>
                   {person.name}
-                  {!person.active && ' (inactive)'}
+                  {!person.active && ' (ei aktiivinen)'}
                 </span>
 
                 <button
@@ -456,7 +472,7 @@ function App() {
                   onClick={() => togglePerson(person)}
                   disabled={loading}
                 >
-                  {person.active ? 'Deactivate' : 'Reactivate'}
+                  {person.active ? 'Deaktivoi' : 'Aktivoi uudelleen'}
                 </button>
               </div>
             ))}
@@ -466,14 +482,14 @@ function App() {
 
       {session && profile?.role === 'admin' && (
         <section className="admin-section">
-          <h2>User management</h2>
+          <h2>Käyttäjien hallinta</h2>
 
           <button
             className="secondary-button"
             onClick={loadUsers}
             disabled={usersLoading}
           >
-            {usersLoading ? 'Loading...' : 'Refresh users'}
+            {usersLoading ? 'Ladataan...' : 'Päivitä käyttäjät'}
           </button>
 
           {registeredUsers.map(user => {
@@ -486,9 +502,9 @@ function App() {
                 <div className="user-info">
                   <strong>{user.email}</strong>
                   <span>
-                    {user.role === 'admin' ? 'Administrator' : 'User'}
+                    {user.role === 'admin' ? 'Ylläpitäjä' : 'Käyttäjä'}
                     {' · '}
-                    {suspended ? 'Suspended' : 'Active'}
+                    {suspended ? 'Keskeytetty' : 'Aktiivinen'}
                   </span>
                 </div>
 
@@ -504,7 +520,7 @@ function App() {
                       )
                     }
                   >
-                    {user.role === 'admin' ? 'Make user' : 'Make admin'}
+                    {user.role === 'admin' ? 'Tee käyttäjäksi' : 'Tee ylläpitäjäksi'}
                   </button>
 
                   {suspended ? (
@@ -512,7 +528,7 @@ function App() {
                       disabled={loading || user.id === session.user.id}
                       onClick={() => manageUser(user.id, 'restore')}
                     >
-                      Restore
+                      Palauta
                     </button>
                   ) : (
                     <button
@@ -520,7 +536,7 @@ function App() {
                       disabled={loading || user.id === session.user.id}
                       onClick={() => manageUser(user.id, 'suspend')}
                     >
-                      Suspend
+                      Keskeytä
                     </button>
                   )}
                 </div>
@@ -529,16 +545,16 @@ function App() {
           })}
 
           {!usersLoading && registeredUsers.length === 0 && (
-            <p>No registered users found.</p>
+            <p>Rekisteröityjä käyttäjiä ei löytynyt.</p>
           )}
         </section>
       )} 
 
 
       <div className="legend">
-        <span><i className="legend-dot free" /> Empty</span>
-        <span><i className="legend-dot booked" /> Reserved</span>
-        <span><i className="legend-dot current" /> Today</span>
+        <span><i className="legend-dot free" /> Vapaa</span>
+        <span><i className="legend-dot booked" /> Varattu</span>
+        <span><i className="legend-dot current" /> Tänään</span>
       </div>
 
       <div className="months">
@@ -554,50 +570,50 @@ function App() {
               className="close-button"
               onClick={() => setSelectedDate(null)}
             >
-              Close
+              Sulje
             </button>
 
-            <h2>{selectedDate}</h2>
+            <h2>{displayDate(selectedDate)}</h2>
             <p>
-              Current status: <strong>
+              Nykyinen tila: <strong>
                 {selectedHistory.length
-                  ? selectedHistory[0].people?.name ?? 'Empty'
-                  : 'Empty'}
+                  ? selectedHistory[0].people?.name ?? 'Vapaa'
+                  : 'Vapaa'}
               </strong>
             </p>
 
-            <h3>Reservation history</h3>
+            <h3>Varaushistoria</h3>
             {selectedHistory.length ? (
               <ol className="history-list">
                 {selectedHistory.map(event => (
                   <li key={event.id}>
-                    {event.people?.name ?? 'Empty'}
+                    {event.people?.name ?? 'Tyhjää'}
                   </li>
                 ))}
               </ol>
             ) : (
-              <p>No reservation history.</p>
+              <p>Ei varaushistoriaa.</p>
             )}
 
 
             {selectedIsBookable && (
               <>
-                <h3>Change reservation</h3>
+                <h3>Vaihda varausta</h3>
                 {!session ? (
-                  <p>Please sign in above to change this date.</p>
+                  <p>Kirjaudu sisään ylhäällä vaihtaaksesi tätä päivämäärää.</p>
                 ) : (
                   <div className="reservation-options">
                     {!profile?.person_id ? (
                       <p>
-                        Your account has no assigned reservation name.
-                        Please contact an administrator.
+                        Tililläsi ei ole määritettyä varausnimeä.
+                        Ota yhteyttä ylläpitäjään.
                       </p>
                     ) : !selectedHistory.length || !selectedHistory[0].person_id ? (
                       <button
                         disabled={loading}
                         onClick={() => changeReservation(false)}
                       >
-                        Reserve for myself
+                        Varaa itselleni
                       </button>
                     ) : selectedHistory[0].person_id === profile.person_id ? (
                       <button
@@ -605,14 +621,14 @@ function App() {
                         className="empty-button"
                         onClick={() => changeReservation(true)}
                       >
-                        Cancel my reservation
+                        Peruuta varaukseni
                       </button>
                     ) : (
                       <button
                         disabled={loading}
                         onClick={() => changeReservation(false)}
                       >
-                        Replace with my reservation
+                        Korvaa omalla varauksellani
                       </button>
                     )}
                   </div>
