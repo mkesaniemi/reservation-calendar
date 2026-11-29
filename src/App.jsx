@@ -587,7 +587,7 @@ function App() {
               <ol className="history-list">
                 {selectedHistory.map(event => (
                   <li key={event.id}>
-                    {event.people?.name ?? 'Tyhjää'}
+                    {event.people?.name ?? 'Tyhjä'}
                   </li>
                 ))}
               </ol>
