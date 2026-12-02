@@ -129,7 +129,7 @@ export function canReplaceReservation({
     shiftDate
   );
 
-  return ownerShifts >= 3 && ownerShifts > requesterShifts;
+  return ownerShifts >= 3 && ownerShifts > requesterShifts+1;
 }
 
 /**

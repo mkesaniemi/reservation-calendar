@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
+import {
+  getWeekRange,
+  getCurrentReservations,
+  canReplaceReservation,
+  isAtLeastNDaysAway,
+  countWeeklyShifts,
+} from './reservationrules';
 import './App.css';
 
 const today = () => {
@@ -49,6 +56,8 @@ function App() {
 
   const startDate = dateKey(monthStart(-1));
   const endDate = dateKey(monthEnd(1));
+  const eventStartDate = getWeekRange(startDate).monday;
+  const eventEndDate = getWeekRange(endDate).sunday;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -144,8 +153,8 @@ function App() {
         .order('name'),
       supabase.from('reservation_events')
         .select('id, reservation_date, person_id, created_at, people(name)')
-        .gte('reservation_date', startDate)
-        .lte('reservation_date', endDate)
+        .gte('reservation_date', eventStartDate)
+        .lte('reservation_date', eventEndDate)
         .order('id', { ascending: false }),
     ]);
 
@@ -181,6 +190,11 @@ function App() {
     }
     return grouped;
   }, [events]);
+
+  const currentReservations = useMemo(
+    () => getCurrentReservations(events),
+    [events]
+  );
 
   function historyFor(date) {
     return eventsByDate[dateKey(date)] ?? [];
@@ -367,6 +381,62 @@ function App() {
     selectedDate >= dateKey(today()) &&
     selectedDate <= endDate;
 
+  const currentOwnerId = selectedHistory[0]?.person_id ?? null;
+
+  const hasEnoughNotice = selectedDate
+    ? isAtLeastNDaysAway(selectedDate, dateKey(today()), 4)
+    : false;
+
+  const currentOwnerWeeklyShifts =
+    currentOwnerId && selectedDate
+      ? countWeeklyShifts(
+          currentReservations,
+          currentOwnerId,
+          selectedDate
+        )
+      : 0;
+
+  const requesterWeeklyShifts =
+    profile?.person_id && selectedDate
+      ? countWeeklyShifts(
+          currentReservations,
+          profile.person_id,
+          selectedDate
+        )
+      : 0;
+
+  const replacementBlockedReasons = [];
+
+  if (!hasEnoughNotice) {
+    replacementBlockedReasons.push('Vuoroon on alle neljä päivää.');
+  }
+
+  if (currentOwnerWeeklyShifts < 3) {
+    replacementBlockedReasons.push(
+      `Nykyisellä varaajalla on tällä viikolla liian vähän vuoroja (${currentOwnerWeeklyShifts}). Vähintään kolme vaaditaan.`
+    );
+  }
+
+  if (currentOwnerWeeklyShifts <= requesterWeeklyShifts + 1) {
+    replacementBlockedReasons.push(
+      `Vuoromäärät tällä viikolla: nykyisellä varaajalla ${currentOwnerWeeklyShifts}, sinulla ${requesterWeeklyShifts}. Nykyisellä varaajalla on oltava 2 vuoroa enemmän.`
+    );
+  }
+
+  const canReplaceSelectedReservation = Boolean(
+    selectedIsBookable &&
+    session &&
+    profile?.person_id &&
+    currentOwnerId &&
+    canReplaceReservation({
+      shiftDate: selectedDate,
+      todayDate: dateKey(today()),
+      currentOwnerId,
+      requesterId: profile.person_id,
+      currentReservations,
+    })
+  );
+
   return (
     <main className="app">
       <header className="topbar">
@@ -388,7 +458,7 @@ function App() {
 
       <aside className="calendar-info">
         <strong>Varauksen käyttöohje</strong>
-        <p>Valitse päivä kalenterista. Varaukset näkyvät nimellä, ja kirjautumalla voit muuttaa varauksen omaksi tai peruuttaa oman varauksesi.</p>
+        <p>Valitse päivä kalenterista. Varaukset näkyvät nimellä, ja kirjautumalla voit tirtyin ehdoin muuttaa varauksen omaksi tai peruuttaa oman varauksesi.</p>
         <p>Menneiden päivien varauksia ei voi muuttaa. Kalenteri näyttää edellisen, kuluvan ja seuraavan kuukauden.</p>
         <strong>Varattavat vuorot ovat lauantaista 5.12.2026 alkaen, aiemmilla päivillä voi testailla toimintaa.</strong>
       </aside>
@@ -605,7 +675,7 @@ function App() {
                   <div className="reservation-options">
                     {!profile?.person_id ? (
                       <p>
-                        Tililläsi ei ole määritettyä varausnimeä.
+                        Tilillesi ei ole määritetty varausnimeä.
                         Ota yhteyttä ylläpitäjään.
                       </p>
                     ) : !selectedHistory.length || !selectedHistory[0].person_id ? (
@@ -624,12 +694,52 @@ function App() {
                         Peruuta varaukseni
                       </button>
                     ) : (
-                      <button
-                        disabled={loading}
-                        onClick={() => changeReservation(false)}
-                      >
-                        Korvaa omalla varauksellani
-                      </button>
+                      <>
+                        <div className="weekly-workload">
+                          <h4>Vuorot tällä viikolla (ma–su)</h4>
+
+                          <div className="weekly-workload-grid">
+                            <div className="weekly-workload-item">
+                              <span>
+                                Nykyinen varaaja:
+                                {' '}
+                                {selectedHistory[0].people?.name ?? 'Tuntematon'}
+                              </span>
+                              <strong>
+                                {currentOwnerWeeklyShifts}{' '}
+                                {currentOwnerWeeklyShifts === 1 ? 'vuoro' : 'vuoroa'}
+                              </strong>
+                            </div>
+
+                            <div className="weekly-workload-item">
+                              <span>Sinä</span>
+                              <strong>
+                                {requesterWeeklyShifts}{' '}
+                                {requesterWeeklyShifts === 1 ? 'vuoro' : 'vuoroa'}
+                              </strong>
+                            </div>
+                          </div>
+                        </div>
+
+                        {canReplaceSelectedReservation ? (
+                          <button
+                            disabled={loading}
+                            onClick={() => changeReservation(false)}
+                          >
+                            Korvaa omalla varauksellani
+                          </button>
+                        ) : (
+                          <div className="replacement-restrictions">
+                            <strong>Et voi ottaa tätä vuoroa.</strong>
+                            <p>Seuraavat ehdot eivät täyty:</p>
+                            <ul>
+                              {replacementBlockedReasons.map((reason, index) => (
+                                <li key={index}>{reason}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

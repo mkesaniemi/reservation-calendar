@@ -148,6 +148,7 @@ describe("canReplaceReservation", () => {
     { reservation_date: "2026-12-09", person_id: "martti" },
     { reservation_date: "2026-12-10", person_id: "martti" },
     { reservation_date: "2026-12-11", person_id: "yagou" },
+    { reservation_date: "2026-12-12", person_id: "yagou" },
   ];
 
   const baseRequest = {
@@ -160,6 +161,19 @@ describe("canReplaceReservation", () => {
 
   it("allows replacement when all three rules are fulfilled", () => {
     expect(canReplaceReservation(baseRequest)).toBe(true);
+  });
+
+  it("rejects the 3-versus-2 boundary", () => {
+    expect(canReplaceReservation({
+      ...baseRequest,
+      currentReservations: [
+        { reservation_date: "2026-12-07", person_id: "yagou" },
+        { reservation_date: "2026-12-08", person_id: "yagou" },
+        { reservation_date: "2026-12-11", person_id: "yagou" },
+        { reservation_date: "2026-12-09", person_id: "martti" },
+        { reservation_date: "2026-12-10", person_id: "martti" },
+      ],
+    })).toBe(false);
   });
 
   it("rejects replacement with less than four days' notice", () => {
@@ -229,5 +243,17 @@ describe("getCurrentReservations", () => {
 
   it("returns an empty array when there are no events", () => {
     expect(getCurrentReservations([])).toEqual([]);
+  });
+
+  it("allows anyone to reserve the date after it is cancelled and remains free", () => {
+    const events = [
+      { id: 3, reservation_date: "2026-12-03", person_id: "martti" },
+      { id: 2, reservation_date: "2026-12-03", person_id: null },
+      { id: 1, reservation_date: "2026-12-03", person_id: "yagou" },
+    ];
+
+    expect(getCurrentReservations(events)).toEqual([
+      { reservation_date: "2026-12-03", person_id: "martti" },
+    ]);
   });
 });
