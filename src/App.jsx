@@ -458,9 +458,9 @@ function App() {
 
       <aside className="calendar-info">
         <strong>Varauksen käyttöohje</strong>
-        <p>Valitse päivä kalenterista. Varaukset näkyvät nimellä, ja kirjautumalla voit tirtyin ehdoin muuttaa varauksen omaksi tai peruuttaa oman varauksesi.</p>
-        <p>Menneiden päivien varauksia ei voi muuttaa. Kalenteri näyttää edellisen, kuluvan ja seuraavan kuukauden.</p>
-        <strong>Varattavat vuorot ovat lauantaista 5.12.2026 alkaen, aiemmilla päivillä voi testailla toimintaa.</strong>
+        <p>Valitse päivä kalenterista. Varaukset näkyvät nimellä, ja kirjautumalla voit varata päivän, 
+          tietyin ehdoin voit muuttaa varauksen omaksi tai peruuttaa oman varauksesi.</p>
+        <p>Kun valitset päivän, kalenteri kertoo, voitko siirtää vuoron itsellesi -- ja jollet voi, se kertoo, mikset.</p>
       </aside>
 
       {!session && (
